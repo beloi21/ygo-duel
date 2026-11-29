@@ -306,10 +306,10 @@ function autoAnswer(m: OcgMessage): OcgResponse | null {
 }
 
 /** Sends what happened so far, then waits a beat so the move can be seen (unless the speed is Instant). */
-async function beat() {
+async function beat(pause = BEAT[speed]) {
   if (!log.length && !events.length) return;
   post({ kind: 'update', board: board(), log: flush(), events: flushEvents() });
-  if (BEAT[speed]) await sleep(BEAT[speed]);
+  if (pause) await sleep(pause);
 }
 
 /** Runs the engine until the human has to choose, or the duel ends. */
@@ -357,23 +357,27 @@ async function pump() {
       post({ kind: 'end', winner: 'draw', reason: 'The duel ended.' });
       return;
     }
-    // Let each visible step of the duel show for a moment, so it plays out instead of jumping to the result.
-    // Let each visible step of the duel show for a moment; a new phase gets a short pause so its banner can be read.
-    if (shown) await beat();
-    else if (newPhase && BEAT[speed]) {
+    // A question for you that the chain setting answers by itself (a chance you don't get asked about).
+    const player = ask ? ('player' in ask ? ask.player : human) : -1;
+    const auto = ask && player === human && !again ? autoAnswer(ask) : null;
+    // Let each visible step of the duel show for a moment, so it plays out instead of jumping to the result; a new
+    // phase gets a short pause so its banner can be read. The full pause is for following the AI's plays: your own
+    // plays get a short one, and there is none right before a question you are shown, as you see the result there.
+    const asking = !!ask && player === human && !auto;
+    const yours = log.every((l) => l.who !== 'ai');
+    if (shown) await beat(asking ? 0 : yours ? Math.min(BEAT[speed], 200) : BEAT[speed]);
+    else if (newPhase && BEAT[speed] && !asking) {
       post({ kind: 'update', board: board(), log: flush(), events: flushEvents() });
       await sleep(Math.min(BEAT[speed], 350));
     }
     if (!ask) continue;
     pending = ask;
-    const player = 'player' in ask ? ask.player : human;
     if (player !== human) {
       const r = ai!.respond(ask, aiContext(lib, handle, (1 - human) as 0 | 1, { hint: aiHint, chain: chain.map((c) => c.controller), turnPlayer, lp }));
       aiHint = null;
       if (r) lib.duelSetResponse(handle, r);
       continue;
     }
-    const auto = again ? null : autoAnswer(ask);
     if (auto) {
       lib.duelSetResponse(handle, auto);
       continue;

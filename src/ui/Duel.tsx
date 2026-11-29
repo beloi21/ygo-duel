@@ -687,8 +687,16 @@ export function Duel({ cards, me, ai, humanFirst, onExit }: { cards: Cards; me: 
         {prompt && (prompt.msg.type === M.SELECT_IDLECMD || prompt.msg.type === M.SELECT_BATTLECMD) && (
           <section className="prompt quiet" aria-live="polite">
             <p className="small">
-              {prompt.msg.type === M.SELECT_BATTLECMD ? 'Battle Phase: tap a glowing monster to attack.' : 'Your move: tap a glowing card.'} Use the phase buttons to move on.
+              {prompt.msg.type === M.SELECT_BATTLECMD ? 'Battle Phase: tap a glowing monster to attack.' : 'Your move: tap a glowing card.'} When you are done, use the phase buttons.
             </p>
+            {/* On an upright phone the phase buttons sit here, so the phase bar above stays one line high. */}
+            <div className="actions phase-actions-inline">
+              {phaseButtons.map((a, i) => (
+                <button key={i} type="button" className={`btn small${a.label === 'End Turn' ? '' : ' primary'}`} onClick={() => answer(a.response)}>
+                  {a.label}
+                </button>
+              ))}
+            </div>
             {offBoard.length > 0 && (
               <div className="actions">
                 {offBoard.map((a, i) => (

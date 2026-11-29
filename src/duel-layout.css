@@ -19,7 +19,10 @@
   height: 100%;
   margin: 0 auto;
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr) auto auto auto auto;
+  /* The last row (choices, or "Resolving…") has a fixed height: if it grew and shrank with each question, the board
+     above would be resized and repainted at every step, which is slow on phones and makes the field jump. */
+  --ask: clamp(88px, 20dvh, 190px);
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto auto var(--ask);
   gap: 6px;
 }
 /* In portrait the column groups dissolve: their parts stack in order with the board in between. */
@@ -60,10 +63,34 @@
   flex: none;
   width: clamp(52px, 9vh, 82px);
 }
-.prompt {
+/* The hands keep their height when they are empty, for the same reason. */
+.hand {
+  min-height: calc(clamp(52px, 9vh, 82px) * 1.46 + 10px);
+}
+.opp-hand {
+  min-height: 26px;
+}
+.prompt,
+.thinking {
   position: static;
-  max-height: 34dvh;
+  height: 100%;
+  max-height: none;
   overflow: auto;
+  box-sizing: border-box;
+}
+.duel-log {
+  contain: content;
+}
+.phase-strip .phase-actions {
+  display: none;
+}
+.phase-actions-inline:empty {
+  display: none;
+}
+/* The fixed-height choices box keeps its contents at the top, at their own size. */
+.prompt,
+.thinking {
+  align-content: start;
 }
 .prompt .pick-list {
   max-height: none;
@@ -158,9 +185,13 @@
   .phase-strip .phases {
     flex-wrap: wrap;
   }
-  .phase-actions {
+  .phase-strip .phase-actions {
+    display: flex;
     margin-left: 0;
     flex-direction: column;
+  }
+  .phase-actions-inline {
+    display: none !important;
   }
   .lp-bar {
     grid-template-columns: auto minmax(30px, 1fr) auto;
@@ -181,8 +212,12 @@
   .prompt,
   .thinking {
     flex: none;
+    height: auto;
     max-height: none;
     overflow: visible;
+  }
+  .hand {
+    min-height: 0;
   }
   .duel-side {
     display: flex !important;

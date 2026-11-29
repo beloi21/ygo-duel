@@ -186,7 +186,7 @@ def step(page, plays, seen):
         return True
     phase = page.locator('.phase-actions .btn')
     for name in ['Battle Phase', 'Main Phase 2', 'End Turn']:
-        b = page.locator('.phase-actions').get_by_role('button', name=name, exact=True)
+        b = page.locator('.phase-actions:visible, .phase-actions-inline:visible').get_by_role('button', name=name, exact=True)
         if b.count() and b.first.is_enabled():
             plays[0] = 0
             seen['phase button'] += 1
