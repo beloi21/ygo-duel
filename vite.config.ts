@@ -45,7 +45,15 @@ export default defineConfig({
   // changes keeps the dev server busy for minutes and slows every page load.
   server: { port: 5190, strictPort: true, watch: { ignored: ['**/.cache/**', '**/public/data/**', '**/dist/**'] } },
   preview: { port: 5190, strictPort: true },
-  worker: { format: 'es' },
+  // The engine comes in two builds, loaded only when needed. Code they share goes in a file of its own: left in the
+  // worker's file, the engine imports it back from there, and Safari (every iPhone browser) then runs a second, empty copy
+  // of the worker that takes over its messages, so the duel hangs on "Resolving…" after your first move.
+  worker: {
+    format: 'es',
+    rollupOptions: {
+      output: { manualChunks: (id) => (/[\/]node_modules[\/]/.test(id) && !/ocgcore\.(jspi|sync)/.test(id) ? 'engine-shared' : undefined) },
+    },
+  },
   // The engine loads its WebAssembly file itself; keep Vite from pre-bundling it away from that file.
   optimizeDeps: { exclude: ['ocgcore-wasm'] },
 });
