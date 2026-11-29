@@ -1,5 +1,5 @@
 import { OcgLocation, OcgMessageType as M, OcgResponseType as R, type OcgMessage, type OcgResponse } from 'ocgcore-wasm';
-import { ArrowsIn, ArrowsOut, ListBullets, SignOut, X } from '@phosphor-icons/react';
+import { ArrowsIn, ArrowsOut, Check, Copy, ListBullets, SignOut, X } from '@phosphor-icons/react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { describe, type Card } from '../duel/cards';
 import type { Board, BoardCard, ChainMode, Deck, DuelEvent, FromWorker, LogLine, Speed, Spot, ToWorker } from '../duel/protocol';
@@ -97,6 +97,31 @@ function ChainStack({ links, cards }: { links: Link[]; cards: Cards }) {
 }
 
 /** The side panel: chain and speed settings, then the duel log, newest at the bottom. */
+/** Puts text on the clipboard; older iPhone browsers without the clipboard API get the copy command instead. */
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const box = document.createElement('textarea');
+    box.value = text;
+    box.setAttribute('readonly', '');
+    box.style.position = 'fixed';
+    box.style.opacity = '0';
+    document.body.appendChild(box);
+    box.select();
+    box.setSelectionRange(0, text.length);
+    let ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch {
+      ok = false;
+    }
+    box.remove();
+    return ok;
+  }
+}
+
 function SidePanel({ log, chain, speed, onChain, onSpeed, onLeave }: { log: LogLine[]; chain: ChainMode; speed: Speed; onChain: (c: ChainMode) => void; onSpeed: (s: Speed) => void; onLeave: () => void }) {
   const list = useRef<HTMLOListElement>(null);
   useEffect(() => {
@@ -105,6 +130,13 @@ function SidePanel({ log, chain, speed, onChain, onSpeed, onLeave }: { log: LogL
     const el = list.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [log.length]);
+  const [copied, setCopied] = useState<'' | 'yes' | 'no'>('');
+  const copyLog = async () => {
+    const head = `Duel log · Chain: ${chain} · AI speed: ${speed}`;
+    const ok = await copyText([head, '', ...log.map((l) => l.text)].join('\n'));
+    setCopied(ok ? 'yes' : 'no');
+    setTimeout(() => setCopied(''), 2500);
+  };
   return (
     <div className="side-panel">
       <div className="setting">
@@ -138,7 +170,16 @@ function SidePanel({ log, chain, speed, onChain, onSpeed, onLeave }: { log: LogL
           ))}
         </div>
       </div>
-      <h2 className="field-label log-head">Duel log</h2>
+      <div className="log-head-row">
+        <h2 className="field-label log-head">Duel log</h2>
+        <button type="button" className="btn small copy-log" onClick={copyLog} disabled={!log.length}>
+          {copied === 'yes' ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+          {copied === 'yes' ? 'Copied' : copied === 'no' ? 'Couldn’t copy' : 'Copy log'}
+        </button>
+        <span className="visually-hidden" role="status">
+          {copied === 'yes' ? 'Duel log copied' : copied === 'no' ? 'The duel log could not be copied' : ''}
+        </span>
+      </div>
       <ol className="duel-log" ref={list}>
         {log.map((l, i) => (
           <li key={i} className={`log-${l.who} log-${l.kind}`}>

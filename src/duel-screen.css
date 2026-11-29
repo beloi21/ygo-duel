@@ -619,3 +619,20 @@
   margin-top: 6px;
   color: var(--ink-2);
 }
+
+/* The log's heading with its Copy button beside it. */
+.log-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.log-head-row .log-head {
+  margin: 0;
+}
+.copy-log {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
