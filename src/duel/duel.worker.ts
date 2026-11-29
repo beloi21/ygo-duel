@@ -452,7 +452,8 @@ async function start(base: string, mine: Deck, theirs: Deck, humanFirst: boolean
       // Normal Monsters have no effects and so no script: only effect cards count as missing.
       const code = Number(base.slice(1, -4));
       const normal = (cards.get(code)?.type ?? 0) & 0x10 && !((cards.get(code)?.type ?? 0) & 0x1000000);
-      if (text == null && /^c\d+\.lua$/.test(base) && !normal) missing.add(base);
+      // The engine also asks for c0.lua and other numbers that are no card: only cards in the list count.
+      if (text == null && /^c\d+\.lua$/.test(base) && cards.has(code) && !normal) missing.add(base);
       return text ?? null;
     },
     errorHandler: (_type, text) => console.warn('[duel engine]', text),
@@ -477,7 +478,10 @@ async function start(base: string, mine: Deck, theirs: Deck, humanFirst: boolean
   aiHint = null;
   say('Both decks were shuffled 10 times.', 'duel', 'info');
   lib!.startDuel(handle);
-  if (missing.size) say(`Missing scripts for ${missing.size} card(s); they won’t use their effects.`, 'duel', 'info');
+  if (missing.size) {
+    const names = [...missing].map((f) => cards.get(Number(f.slice(1, -4)))?.name ?? `card ${f.slice(1, -4)}`);
+    say(`No script yet for ${names.join(', ')}: ${names.length > 1 ? 'they' : 'it'} won’t use ${names.length > 1 ? 'their' : 'its'} effects.`, 'duel', 'info');
+  }
   await pump();
 }
 
