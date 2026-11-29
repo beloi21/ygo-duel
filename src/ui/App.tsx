@@ -69,8 +69,12 @@ export function App() {
   const [cards, setCards] = useState<Map<number, Card> | null>(null);
   const [loadError, setLoadError] = useState('');
   const [saved, setSaved] = useState<SavedDeck[]>(loadSaved);
-  const [binders, setBinders] = useState<SavedDeck[]>([]);
-  const [mine, setMine] = useState('');
+  const [binders, setBinders] = useState<SavedDeck[] | null>(null);
+  // Oh!-Mi-Yu-Gi's "Duel vs AI" button opens this page with ?deck=<binder id>, to start with that deck chosen.
+  const [mine, setMine] = useState(() => {
+    const id = new URLSearchParams(location.search).get('deck');
+    return id ? `binder:${id}` : '';
+  });
   const [theirs, setTheirs] = useState('');
   const [first, setFirst] = useState(true);
   const [duel, setDuel] = useState<{ me: Deck; ai: Deck; first: boolean } | null>(null);
@@ -84,13 +88,14 @@ export function App() {
     void readBinders().then(setBinders);
   }, []);
 
-  const all = useMemo(() => [...binders, ...saved], [binders, saved]);
-  // Pick decks by default once some exist: the first for you, the second (or the same one) for the AI.
+  const all = useMemo(() => [...(binders ?? []), ...saved], [binders, saved]);
+  // Pick decks by default once some exist: the first for you, the second (or the same one) for the AI. Waits for the
+  // binders, so a deck asked for in the address isn't replaced before they load.
   useEffect(() => {
-    if (all.length === 0) return;
+    if (binders == null || all.length === 0) return;
     if (!all.some((d) => d.id === mine)) setMine(all[0].id);
     if (!all.some((d) => d.id === theirs)) setTheirs((all[1] ?? all[0]).id);
-  }, [all, mine, theirs]);
+  }, [all, binders, mine, theirs]);
   const save = (list: SavedDeck[]) => {
     setSaved(list);
     storeSaved(list);
@@ -105,9 +110,9 @@ export function App() {
   const options = (
     <>
       <option value="">Choose a deck…</option>
-      {binders.length > 0 && (
+      {(binders?.length ?? 0) > 0 && (
         <optgroup label="Your binders (Oh!-Mi-Yu-Gi)">
-          {binders.map((d) => (
+          {(binders ?? []).map((d) => (
             <option key={d.id} value={d.id}>
               {d.name}
             </option>
@@ -187,13 +192,13 @@ export function App() {
 
       <section className="setup-panel">
         <h2>Decks saved here</h2>
-        {binders.length === 0 ? (
+        {!binders?.length ? (
           <p className="muted small">Your Oh!-Mi-Yu-Gi binders show up here when you open this page from the same site.</p>
         ) : (
           <>
             <p className="muted small">Your Oh!-Mi-Yu-Gi binders can be played as they are; to change one here, edit a copy (the binder itself stays as it is).</p>
             <ul className="saved-list">
-              {binders.map((d) => (
+              {(binders ?? []).map((d) => (
                 <li key={d.id}>
                   <span>
                     {d.name}{' '}
