@@ -1,0 +1,852 @@
+/* Duel vs AI — the look of Oh!-Mi-Yu-Gi ("The Binder"): chocolate board, gold rim, near-black pockets. */
+
+:root {
+  --bg: #0f0a07;
+  --board: #2e1c10;
+  --board-2: #3a2415;
+  --board-3: #472e1c;
+  --pocket: #140d09;
+  --line: #3b2a1d;
+  --line-2: #533b28;
+  --ink: #f3e7d3;
+  --ink-2: #cdb898;
+  --ink-3: #c2ab8b;
+  --gold: #d8a94f;
+  --gold-2: #ecc47a;
+  --on-gold: #1a0f07;
+  --good: #8ad392;
+  --warn: #efd77e;
+  --bad: #f28d79;
+  --radius: 12px;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --display: 'Cinzel', 'Trajan Pro', Georgia, serif;
+  --body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color-scheme: dark;
+  accent-color: var(--gold);
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 15px;
+  line-height: 1.5;
+}
+a {
+  color: var(--ink);
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+.muted {
+  color: var(--ink-2);
+}
+.small {
+  font-size: 13px;
+}
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+.error {
+  color: var(--bad);
+}
+.warn-text {
+  color: var(--warn);
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--line-2);
+  background: var(--board-2);
+  box-shadow: inset 0 1px 0 rgb(255 236 205 / 0.08);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 140ms var(--ease);
+}
+.btn:hover:not(:disabled) {
+  background: var(--board-3);
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.btn.primary {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: var(--on-gold);
+}
+.btn.primary:hover:not(:disabled) {
+  background: var(--gold-2);
+}
+.btn.small {
+  min-height: 34px;
+  font-size: 14px;
+  padding: 5px 10px;
+}
+.btn.quiet {
+  background: transparent;
+}
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.icon-btn:hover {
+  background: var(--board-2);
+  color: var(--ink);
+}
+.link-btn {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--ink-3);
+  cursor: pointer;
+}
+.chip {
+  border: 1px solid var(--line-2);
+  background: transparent;
+  color: var(--ink-2);
+  border-radius: 99px;
+  min-height: 34px;
+  padding: 3px 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.chip.on {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: var(--on-gold);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+input,
+select,
+textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line-2);
+  background: var(--pocket);
+}
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.field {
+  display: grid;
+  gap: 6px;
+}
+.field > span,
+.field-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.segmented {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--pocket);
+  border: 1px solid var(--line);
+  justify-self: start;
+}
+.segmented button {
+  border: 0;
+  background: transparent;
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-weight: 600;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.segmented button.on {
+  background: var(--board-3);
+  color: var(--ink);
+}
+
+/* Setup */
+.setup {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px 16px 40px;
+  display: grid;
+  gap: 18px;
+}
+.page-title {
+  font-family: var(--display);
+  font-size: 32px;
+  margin: 0;
+}
+.lead {
+  margin: 0;
+  color: var(--ink-2);
+}
+.setup-panel {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border-radius: var(--radius);
+  background: var(--board);
+  border: 1px solid var(--line-2);
+}
+.setup-panel h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.problems {
+  margin: 0;
+  padding-left: 18px;
+}
+.saved-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--pocket);
+}
+.saved-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 8px 8px 14px;
+}
+.saved-list li + li {
+  border-top: 1px solid var(--line);
+}
+.add-deck {
+  display: grid;
+  gap: 12px;
+}
+.add-deck summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.add-deck[open] {
+  display: grid;
+}
+.add-deck[open] > * + * {
+  margin-top: 12px;
+}
+.file-pick {
+  justify-self: start;
+}
+.setup-foot a {
+  color: var(--ink-2);
+}
+
+.empty-decks {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.empty-decks p {
+  margin: 0;
+}
+.saved-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+/* Deck editor */
+.dialog.editor {
+  width: min(860px, 100%);
+}
+.editor-warn {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  color: var(--warn);
+}
+.editor-warn p {
+  margin: 0;
+}
+.editor-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 30vh;
+  overflow: auto;
+}
+.editor-group {
+  display: grid;
+  gap: 8px;
+}
+.editor-group h3 {
+  margin: 0;
+}
+.editor-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 10px;
+}
+.editor-cards li {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  padding: 4px;
+  border-radius: 8px;
+}
+.editor-cards li.flag {
+  outline: 2px dashed var(--warn);
+  outline-offset: 1px;
+}
+.editor-name {
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--ink-2);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.editor-count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 700;
+}
+.editor-count .icon-btn {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line-2);
+}
+.editor-count .icon-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Cards: the app's frame, tinted by type, with the art cropped from the card picture. */
+.dcard {
+  --tint: #b96b2c;
+  position: relative;
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  align-content: start;
+  width: 100%;
+  aspect-ratio: 268 / 391;
+  padding: 3px;
+  border-radius: 6px;
+  border: 1px solid #120b07;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--tint) 70%, var(--board)), var(--board) 85%);
+  box-shadow: inset 0 0 0 1px rgb(216 169 79 / 0.55);
+  overflow: hidden;
+  text-align: left;
+  cursor: default;
+  transition: transform 140ms var(--ease), box-shadow 140ms var(--ease);
+}
+button.dcard {
+  cursor: pointer;
+}
+button.dcard:hover {
+  transform: translateY(-2px);
+}
+.dcard.lit {
+  box-shadow:
+    inset 0 0 0 1px rgb(216 169 79 / 0.55),
+    0 0 0 2px var(--gold),
+    0 0 14px rgb(216 169 79 / 0.55);
+}
+.frame-normal { --tint: #c9a95a; }
+.frame-effect { --tint: #b96b2c; }
+.frame-ritual { --tint: #4c79b8; }
+.frame-fusion { --tint: #7c4ea0; }
+.frame-synchro { --tint: #b9b6ad; }
+.frame-xyz { --tint: #3b3b3b; }
+.frame-link { --tint: #2f5f9e; }
+.frame-token { --tint: #8c8170; }
+.frame-spell { --tint: #1f8a70; }
+.frame-trap { --tint: #a0457e; }
+.dcard-name {
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1.2;
+  padding: 1px 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ink);
+  text-shadow: 0 1px 1px rgb(0 0 0 / 0.7);
+}
+.dcard-art {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1.05;
+  border-radius: 3px;
+  background-color: var(--pocket);
+  /* The art window of a card picture is about 76% of its width, from 18% of its height: scale and shift to show
+     only the art (the sides of wide art are trimmed). */
+  background-size: 160% auto;
+  background-position: 50% 33%;
+  border: 1px solid rgb(0 0 0 / 0.5);
+}
+/* No picture for this card: its type in the art box instead of a blank. */
+.dcard-noart {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 3px;
+  font-size: 8px;
+  line-height: 1.25;
+  text-align: center;
+  color: var(--ink-2);
+  overflow: hidden;
+}
+.dcard-stats {
+  align-self: end;
+  font-size: 8px;
+  font-weight: 700;
+  text-align: right;
+  padding: 1px 2px 0;
+}
+.dcard-overlays {
+  position: absolute;
+  left: 3px;
+  bottom: 3px;
+  padding: 0 4px;
+  border-radius: 99px;
+  background: var(--gold);
+  color: var(--on-gold);
+  font-size: 9px;
+  font-weight: 700;
+}
+.dcard.back {
+  display: block;
+  padding: 0;
+  background: #2e1c10;
+}
+.dcard-back {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background:
+    radial-gradient(ellipse 34% 26% at 50% 50%, #0a0605 0 92%, rgb(216 169 79 / 0.45) 94%, transparent 97%),
+    radial-gradient(circle at 30% 25%, #6b3f1f, transparent 55%),
+    radial-gradient(circle at 70% 75%, #5a3417, transparent 55%),
+    #2e1c10;
+}
+.dcard.defense {
+  transform: rotate(90deg) scale(0.72);
+}
+button.dcard.defense:hover {
+  transform: rotate(90deg) scale(0.72) translateX(-2px);
+}
+
+/* Duel */
+.duel {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 10px 10px 32px;
+  display: grid;
+  gap: 10px;
+}
+.duel-message {
+  max-width: 520px;
+  margin: 60px auto;
+  padding: 0 16px;
+  display: grid;
+  gap: 12px;
+  text-align: center;
+}
+.duel-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--board);
+  border: 1px solid var(--line-2);
+}
+.lp {
+  font-weight: 700;
+  font-size: 15px;
+}
+.lp .tabular {
+  font-family: var(--display);
+  font-size: 20px;
+  color: var(--gold-2);
+  margin-left: 4px;
+}
+.opp-hand {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  min-height: 34px;
+}
+.opp-hand .dcard {
+  width: 24px;
+}
+.duel-field {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  padding: 10px;
+  border-radius: var(--radius);
+  background: var(--pocket);
+  border: 1px solid var(--line);
+}
+.zone {
+  position: relative;
+  aspect-ratio: 268 / 391;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+}
+.zone.empty {
+  border: 1px dashed rgb(216 169 79 / 0.22);
+  border-radius: 6px;
+}
+.zone.gap {
+  visibility: hidden;
+}
+.zone.pile {
+  padding: 0;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  background: var(--board);
+  cursor: pointer;
+  overflow: hidden;
+}
+.zone.pile.lit {
+  box-shadow: 0 0 0 2px var(--gold), 0 0 14px rgb(216 169 79 / 0.55);
+}
+.pile-label {
+  font-size: 9px;
+  color: var(--ink-3);
+  text-align: center;
+  padding: 2px;
+}
+.pile-count {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  padding: 0 4px;
+  border-radius: 99px;
+  background: rgb(10 6 5 / 0.85);
+  font-size: 10px;
+  font-weight: 700;
+}
+.hand {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.hand li {
+  width: 74px;
+}
+.prompt {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--board);
+  border: 1px solid var(--gold);
+  box-shadow: 0 -10px 30px -18px rgb(0 0 0 / 0.9);
+}
+.prompt p {
+  margin: 0;
+}
+.prompt-title {
+  font-weight: 600;
+}
+.pick {
+  display: grid;
+  gap: 10px;
+}
+.pick-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  max-height: 40vh;
+  overflow: auto;
+}
+.pick-row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line-2);
+  background: var(--pocket);
+  text-align: left;
+  cursor: pointer;
+}
+.pick-row.on {
+  border-color: var(--gold);
+  background: var(--board-3);
+}
+.announce-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 30vh;
+  overflow: auto;
+}
+.announce-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.duel-log .log {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  color: var(--ink-2);
+}
+.duel-log .log.open {
+  max-height: 40vh;
+  overflow: auto;
+}
+.duel-exit {
+  justify-content: flex-end;
+}
+
+/* Dialogs */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(5 3 2 / 0.78);
+  backdrop-filter: blur(3px);
+}
+.dialog {
+  width: min(560px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 20px;
+  border-radius: 14px;
+  background: var(--board);
+  box-shadow: inset 0 0 0 1px rgb(216 169 79 / 0.5), 0 30px 60px -20px rgb(0 0 0 / 0.9);
+  display: grid;
+  gap: 12px;
+}
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.dialog-head h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
+.details {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.details p {
+  margin: 0 0 6px;
+}
+.details-text {
+  white-space: pre-line;
+  font-size: 14px;
+}
+.menu-actions .btn {
+  flex: 1 1 auto;
+}
+.pile-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 600px) {
+  .duel-field {
+    gap: 3px;
+    padding: 5px;
+  }
+  .dcard-name {
+    font-size: 6px;
+  }
+  .dcard-stats {
+    font-size: 6.5px;
+  }
+  .hand li {
+    width: 58px;
+  }
+  .details {
+    grid-template-columns: 90px minmax(0, 1fr);
+  }
+  .lp .tabular {
+    font-size: 17px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+
+/* Deck editor: search results with pictures, bigger copy buttons, and a card details sheet. */
+.editor-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 6px;
+}
+.editor-results li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--pocket);
+  border: 1px solid var(--line);
+}
+.result-card {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.result-card > span {
+  display: grid;
+  min-width: 0;
+}
+.result-card strong,
+.result-card .small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.editor-cards button.dcard {
+  cursor: pointer;
+}
+.count-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  border: 1px solid var(--line-2);
+  background: var(--board-2);
+  cursor: pointer;
+}
+.count-btn:hover:not(:disabled) {
+  background: var(--board-3);
+}
+.count-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.card-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(5 3 2 / 0.7);
+}
+.card-sheet-inner {
+  width: min(520px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  border-radius: 14px;
+  background: var(--board);
+  box-shadow: inset 0 0 0 1px rgb(216 169 79 / 0.5), 0 30px 60px -20px rgb(0 0 0 / 0.9);
+}
+.sheet-actions {
+  align-items: center;
+}
+.sheet-actions > .tabular {
+  margin-right: auto;
+  font-weight: 600;
+}
+
+/* Dialogs scroll as a whole: each part keeps its own height, so a scrolling list inside (search results, card lists)
+   is never squeezed to nothing when the dialog is full. */
+.dialog,
+.card-sheet-inner {
+  grid-auto-rows: max-content;
+}
+.editor-results {
+  max-height: 40vh;
+}

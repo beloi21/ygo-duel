@@ -1,0 +1,35 @@
+{
+  "name": "ygo-duel",
+  "version": "0.1.0",
+  "description": "Duel against a simple AI with your own Yu-Gi-Oh! OCG decks, in the browser. Runs EDOPro's duel engine and card scripts.",
+  "scripts": {
+    "fetch-data": "node tools/fetch-data.mjs",
+    "data": "node tools/build-data.mjs",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "headless": "node tools/headless.mjs",
+    "update-data": "node tools/fetch-data.mjs && node tools/build-data.mjs && py tools/check-coverage.py",
+    "arena": "esbuild tools/arena.ts --bundle --platform=node --format=esm --outfile=.cache/arena.mjs --external:ocgcore-wasm --log-level=warning && node .cache/arena.mjs 80"
+  },
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "dependencies": {
+    "@fontsource/cinzel": "5.3.0",
+    "@fontsource/inter": "5.3.0",
+    "@phosphor-icons/react": "2.1.7",
+    "ocgcore-wasm": "0.1.7",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.23",
+    "@types/react-dom": "18.3.7",
+    "@vitejs/plugin-react": "4.5.0",
+    "typescript": "5.8.3",
+    "vite": "6.4.4",
+    "vitest": "3.2.4"
+  },
+  "private": true
+}
