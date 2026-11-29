@@ -200,6 +200,11 @@ export function Duel({ cards, me, ai, humanFirst, onExit }: { cards: Cards; me: 
   const [attack, setAttack] = useState<{ from: string; to: string | null } | null>(null);
   const [end, setEnd] = useState<{ winner: string; reason: string } | null>(null);
   const [error, setError] = useState('');
+  /** When the engine last sent anything, and whether it has been quiet so long that it may be stuck. */
+  const heard = useRef(Date.now());
+  const answered = useRef(false);
+  const lastTap = useRef({ key: '', at: 0 });
+  const [stalled, setStalled] = useState(false);
   const [menu, setMenu] = useState<{ key: string; code: number; rect: DOMRect } | null>(null);
   const [details, setDetails] = useState<number | null>(null);
   const [pile, setPile] = useState<{ title: string; side: 0 | 1; which: 'gy' | 'banished' | 'extra' } | null>(null);
@@ -270,8 +275,14 @@ export function Duel({ cards, me, ai, humanFirst, onExit }: { cards: Cards; me: 
   useEffect(() => {
     const w = new Worker(new URL('../duel/duel.worker.ts', import.meta.url), { type: 'module' });
     worker.current = w;
+    heard.current = Date.now();
+    setStalled(false);
+    w.onerror = () => setError('The duel engine stopped, perhaps because the device ran low on memory. Close other apps or tabs, then start the duel again.');
+    w.onmessageerror = () => setError('The duel engine stopped. Start the duel again.');
     w.onmessage = (e: MessageEvent<FromWorker>) => {
       const m = e.data;
+      heard.current = Date.now();
+      setStalled(false);
       if (m.kind === 'loading') setLoading(`Loading ${m.what}…`);
       if (m.kind === 'update') {
         setLoading('');
@@ -280,6 +291,7 @@ export function Duel({ cards, me, ai, humanFirst, onExit }: { cards: Cards; me: 
         play(m.events);
       }
       if (m.kind === 'prompt') {
+        answered.current = false;
         humanEngine.current = m.me;
         setPicked([]);
         setPrompt(m);
@@ -305,7 +317,32 @@ export function Duel({ cards, me, ai, humanFirst, onExit }: { cards: Cards; me: 
     return () => clearTimeout(t);
   }, [phaseBanner]);
 
+  // If the engine is quiet for a long time while you wait, or the page comes back from the background (phones pause
+  // pages when you switch apps), ask it to send its question again.
+  const waitingForEngine = !prompt && !end && !!board;
+  useEffect(() => {
+    if (!waitingForEngine) return;
+    const nudge = () => worker.current?.postMessage({ kind: 'nudge' } satisfies ToWorker);
+    const t = setInterval(() => {
+      const quiet = Date.now() - heard.current;
+      if (quiet > 6000) nudge();
+      if (quiet > 15000) setStalled(true);
+    }, 3000);
+    const onShow = () => {
+      if (document.visibilityState === 'visible') nudge();
+    };
+    document.addEventListener('visibilitychange', onShow);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', onShow);
+    };
+  }, [waitingForEngine]);
+
   const answer = (response: OcgResponse) => {
+    // One answer per question: a double tap would otherwise send the engine two.
+    if (answered.current) return;
+    answered.current = true;
+    heard.current = Date.now();
     setPrompt(null);
     setMenu(null);
     setPile(null);
@@ -337,6 +374,10 @@ export function Duel({ cards, me, ai, humanFirst, onExit }: { cards: Cards; me: 
         if (i >= 0) return answer({ type: R.SELECT_UNSELECT_CARD, index: i });
         if (j >= 0) return answer({ type: R.SELECT_UNSELECT_CARD, index: msg.select_cards.length + j });
       } else if (boardPick.keys.includes(key)) {
+        // A double tap counts once, so it doesn't choose the card and take it back again.
+        const now = Date.now();
+        if (lastTap.current.key === key && now - lastTap.current.at < 350) return;
+        lastTap.current = { key, at: now };
         return setPicked((p) => (p.includes(key) ? p.filter((k) => k !== key) : [...p, key]));
       }
     }
@@ -659,7 +700,19 @@ export function Duel({ cards, me, ai, humanFirst, onExit }: { cards: Cards; me: 
             )}
           </section>
         )}
-        {!prompt && !end && <p className="thinking small muted">{board.turnPlayer === 1 ? 'The AI is playing…' : 'Resolving…'}</p>}
+        {!prompt && !end && (
+          <div className="thinking small muted" role="status">
+            {board.turnPlayer === 1 ? 'The AI is playing…' : 'Resolving…'}
+            {stalled && (
+              <span className="stalled">
+                This is taking too long.{' '}
+                <button type="button" className="btn small" onClick={() => setRound(round + 1)}>
+                  Restart duel
+                </button>
+              </span>
+            )}
+          </div>
+        )}
         <aside className="duel-side">{side}</aside>
         </div>
       </div>

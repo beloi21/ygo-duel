@@ -48,6 +48,10 @@ let fresh = false;
 let phaseFresh = false;
 
 const post = (m: FromWorker) => postMessage(m);
+/** The question the human has been asked and not yet answered; an answer is only taken while there is one. */
+let waiting: Extract<FromWorker, { kind: 'prompt' }> | null = null;
+/** The engine is working (between an answer and the next question). */
+let busy = false;
 const name = (code: number) => (code ? (cards.get(code)?.name ?? `Card ${code}`) : 'a face-down card');
 const who = (player: number): LogLine['who'] => (player === human ? 'you' : 'ai');
 const subject = (player: number) => (player === human ? 'You' : 'The AI');
@@ -377,7 +381,8 @@ async function pump() {
     fresh = false;
     phaseFresh = false;
     post({ kind: 'update', board: board(), log: flush(), events: flushEvents() });
-    post({ kind: 'prompt', msg: ask, me: human, retry: again });
+    waiting = { kind: 'prompt', msg: ask, me: human, retry: again };
+    post(waiting);
     return;
   }
   post({ kind: 'error', message: 'The duel stopped responding.' });
@@ -485,21 +490,50 @@ async function start(base: string, mine: Deck, theirs: Deck, humanFirst: boolean
   await pump();
 }
 
+const fail = (err: unknown) => post({ kind: 'error', message: err instanceof Error ? err.message : String(err) });
+self.addEventListener('unhandledrejection', (e) => fail((e as PromiseRejectionEvent).reason));
+
+/** Messages are handled one at a time: an answer never starts while the engine is still working on the last one. */
+let queue: Promise<void> = Promise.resolve();
 self.onmessage = (e: MessageEvent<ToWorker>) => {
   const m = e.data;
+  // Settings take effect at once, even mid-turn.
+  if (m.kind === 'settings') {
+    chainMode = m.chain;
+    speed = m.speed;
+    return;
+  }
+  // A nudge while the engine works is nothing to do; while a question is open, it is sent again.
+  if (m.kind === 'nudge') {
+    if (!busy && waiting) {
+      post({ kind: 'update', board: board(), log: flush(), events: flushEvents() });
+      post(waiting);
+    }
+    return;
+  }
   const run = async () => {
     if (m.kind === 'start') {
       chainMode = m.chain;
       speed = m.speed;
+      waiting = null;
       await start(m.base, m.human, m.ai, m.humanFirst);
-    } else if (m.kind === 'settings') {
-      chainMode = m.chain;
-      speed = m.speed;
-    }
-    else if (m.kind === 'answer' && lib && handle) {
+    } else if (m.kind === 'answer' && lib && handle) {
+      // A second tap on the same choice (or an answer to a question already answered) is ignored: giving the engine
+      // two answers to one question leaves it waiting forever.
+      if (!waiting) return;
+      waiting = null;
       lib.duelSetResponse(handle, m.response);
       await pump();
     } else if (m.kind === 'surrender') post({ kind: 'end', winner: 'ai', reason: 'You surrendered.' });
   };
-  run().catch((err: unknown) => post({ kind: 'error', message: err instanceof Error ? err.message : String(err) }));
+  queue = queue.then(async () => {
+    busy = true;
+    try {
+      await run();
+    } catch (err) {
+      fail(err);
+    } finally {
+      busy = false;
+    }
+  });
 };

@@ -74,7 +74,9 @@ export type ToWorker =
   | { kind: 'start'; base: string; human: Deck; ai: Deck; humanFirst: boolean; chain: ChainMode; speed: Speed }
   | { kind: 'settings'; chain: ChainMode; speed: Speed }
   | { kind: 'answer'; response: OcgResponse }
-  | { kind: 'surrender' };
+  | { kind: 'surrender' }
+  /** The page has heard nothing for a while (or was just shown again): send the open question again. */
+  | { kind: 'nudge' };
 
 export type FromWorker =
   | { kind: 'loading'; what: string }

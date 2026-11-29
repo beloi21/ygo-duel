@@ -3,6 +3,11 @@
 import json, mimetypes, os, random, re, sys, time, urllib.request
 from playwright.sync_api import sync_playwright
 
+# DOUBLE=1 taps every button twice at once, as a hurried tap on a phone can, to check a second answer is ignored.
+if os.environ.get('DOUBLE'):
+    from playwright.sync_api import Locator
+    Locator.click = lambda self, *a, **k: self.evaluate('e => { e.click(); e.click(); }')
+
 ROOT = 'dist'
 HOST = 'http://localhost:8766/ygo-duel/'
 for ext, kind in (('.wasm', 'application/wasm'), ('.mjs', 'text/javascript'), ('.json', 'application/json')):
