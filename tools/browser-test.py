@@ -140,7 +140,7 @@ def step(page, plays, seen):
             pas = prompt.get_by_role('button', name='Pass', exact=True)
             (pas if pas.count() else page.locator('.chain-option')).first.click()
         return True
-    pickable = page.locator('.zone.pickable:not(.picked) .dcard, .hand li.pickable:not(.picked) .dcard')
+    pickable = page.locator('.zone.pickable:not(.picked) > :first-child, .hand li.pickable:not(.picked) .dcard')
     confirm = prompt.get_by_role('button', name='Confirm')
     if page.locator('.zone.pickable, .hand li.pickable').count():
         seen['field pick'] += 1
@@ -192,7 +192,7 @@ def step(page, plays, seen):
         if b.count() and b.first.is_enabled():
             b.first.click()
             return True
-    buttons = prompt.locator('.btn')
+    buttons = prompt.locator('.btn:enabled')
     if buttons.count():
         buttons.first.click()
         return True
@@ -237,6 +237,9 @@ with sync_playwright() as p:
                 page.screenshot(path=f'.cache/duel-{name}-stuck.png')
                 print(name, 'stuck:', str(e).splitlines()[0][:200], '| at', page.locator('.turn-tag').inner_text(timeout=2000) if page.locator('.turn-tag').count() else '?')
                 print(name, 'prompt:', page.locator('.prompt').all_inner_texts()[:2], '| overlay:', page.locator('.overlay, .action-menu, .drawer').count())
+                print(name, 'counts:', {k: page.locator(k).count() for k in ('.zone.placeable', '.zone.pickable', '.hand li.pickable', '.pick-row', '.pick-row:not(.on)', '.chain-option', '.action-menu')})
+                print(name, 'error:', str(e)[:900].encode('ascii', 'replace').decode())
+                print(name, 'at pickable:', page.evaluate("(() => { const d = document.querySelector('.zone.pickable .dcard, .zone.pickable'); if (!d) return null; const r = d.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return [d.tagName, d.className, r.width, r.height, t && t.className, t && t.closest('.zone') === d.closest('.zone')]; })()"))
                 break
             moves += 1
             page.wait_for_timeout(60)

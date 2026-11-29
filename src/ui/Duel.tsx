@@ -120,10 +120,10 @@ function SidePanel({ log, chain, speed, onChain, onSpeed, onLeave }: { log: LogL
         </div>
         <p className="small muted">
           {chain === 'auto'
-            ? 'Asks when the AI does something you can respond to.'
+            ? 'Asks after any summon, activation or attack you can respond to, by you or the AI. Your own triggered effects are always asked.'
             : chain === 'on'
-              ? 'Asks at every chance you can chain.'
-              : 'Never asks; you only chain when you must choose.'}
+              ? 'Asks at every chance you can chain, even when nothing has changed.'
+              : 'Asks only for your own triggered effects (and Graveyard effects); otherwise you chain only when you must choose.'}
         </p>
       </div>
       <div className="setting">
@@ -551,8 +551,6 @@ export function Duel({ cards, me, ai, humanFirst, onExit }: { cards: Cards; me: 
         </div>
 
         <LpBar label="You" lp={you.lp} mine deck={you.deck} floats={floats.filter((f) => f.mine)} />
-        </div>
-        <div className="duel-right">
         <ul className="hand" aria-label={`Your hand, ${you.hand.length} cards`}>
           {you.hand.map((c, i) => {
             const key = at(0, OcgLocation.HAND, i);
@@ -569,6 +567,12 @@ export function Duel({ cards, me, ai, humanFirst, onExit }: { cards: Cards; me: 
             );
           })}
         </ul>
+        </div>
+        <div className="duel-right">
+        <section className="side-chain" aria-label="Chain">
+          <h2 className="field-label">Chain</h2>
+          {links.length ? <ChainStack links={links} cards={cards} /> : <p className="small muted">No chain right now.</p>}
+        </section>
 
         {prompt && !(prompt.msg.type === M.SELECT_IDLECMD || prompt.msg.type === M.SELECT_BATTLECMD) && (
           <section className="prompt" aria-live="polite">
@@ -642,7 +646,7 @@ export function Duel({ cards, me, ai, humanFirst, onExit }: { cards: Cards; me: 
         {prompt && (prompt.msg.type === M.SELECT_IDLECMD || prompt.msg.type === M.SELECT_BATTLECMD) && (
           <section className="prompt quiet" aria-live="polite">
             <p className="small">
-              {prompt.msg.type === M.SELECT_BATTLECMD ? 'Battle Phase: tap a glowing monster to attack.' : 'Your move: tap a glowing card.'} Use the phase buttons above to move on.
+              {prompt.msg.type === M.SELECT_BATTLECMD ? 'Battle Phase: tap a glowing monster to attack.' : 'Your move: tap a glowing card.'} Use the phase buttons to move on.
             </p>
             {offBoard.length > 0 && (
               <div className="actions">

@@ -42,7 +42,8 @@ let speed: Speed = 'normal';
 /** The chain being built: each link's card and controller, for the log and for Auto chain prompts. */
 let chain: { code: number; controller: number }[] = [];
 /** The AI did something since the human last had a chance to respond (for Auto chain prompts). */
-let aiActed = false;
+/** Something new happened (a summon, Set, activation or attack, by either player) since the human was last asked. */
+let fresh = false;
 /** A new phase began since the human last had a chance to act (each phase start is a chance, as in a real duel). */
 let phaseFresh = false;
 
@@ -238,10 +239,9 @@ function narrate(m: OcgMessage) {
 
 /** Messages after which the AI has done something the human may want to answer (Auto chain prompts). */
 function noteAI(m: OcgMessage) {
-  const by = (c: number) => c !== human;
-  if ((m.type === M.SUMMONING || m.type === M.SPSUMMONING || m.type === M.FLIPSUMMONING || m.type === M.CHAINING || m.type === M.SET) && by(m.controller)) aiActed = true;
-  if (m.type === M.ATTACK && by(m.card.controller)) aiActed = true;
-  if (m.type === M.NEW_PHASE && turnPlayer !== human) aiActed = true;
+  // Your own plays count too: you may want to chain to them (protect a summon, or answer your own card's effect).
+  if (m.type === M.SUMMONING || m.type === M.SPSUMMONING || m.type === M.FLIPSUMMONING || m.type === M.CHAINING || m.type === M.SET || m.type === M.ATTACK || m.type === M.CHAIN_SOLVED) fresh = true;
+  if (m.type === M.NEW_PHASE && turnPlayer !== human) fresh = true;
 }
 
 const SELECTS = new Set<number>([
@@ -270,7 +270,7 @@ const SELECTS = new Set<number>([
 
 /**
  * Choices the human doesn't make by hand: where a card goes on the field, card order, and chain chances the chain
- * setting skips (Off: all but forced ones; Auto: those where the AI hasn't just done something to respond to).
+ * setting skips (Off: all but forced ones and your own triggers; Auto: the repeated ones where nothing new has happened).
  */
 function autoAnswer(m: OcgMessage): OcgResponse | null {
   if (m.type === M.SELECT_CHAIN) {
@@ -287,8 +287,8 @@ function autoAnswer(m: OcgMessage): OcgResponse | null {
       return null;
     }
     if (chainMode === 'off') return { type: R.SELECT_CHAIN, index: null };
-    const aiLink = chain.length > 0 && chain[chain.length - 1].controller !== human;
-    if (!aiLink && !aiActed) return { type: R.SELECT_CHAIN, index: null };
+    // Auto: ask whenever something new happened; pass only the repeated chances where nothing has changed.
+    if (!fresh) return { type: R.SELECT_CHAIN, index: null };
     return null;
   }
   if (m.type === M.SELECT_PLACE || m.type === M.SELECT_DISFIELD) {
@@ -374,7 +374,7 @@ async function pump() {
       lib.duelSetResponse(handle, auto);
       continue;
     }
-    aiActed = false;
+    fresh = false;
     phaseFresh = false;
     post({ kind: 'update', board: board(), log: flush(), events: flushEvents() });
     post({ kind: 'prompt', msg: ask, me: human, retry: again });
@@ -434,7 +434,7 @@ async function start(base: string, mine: Deck, theirs: Deck, humanFirst: boolean
   log = [];
   events = [];
   chain = [];
-  aiActed = false;
+  fresh = false;
   phaseFresh = false;
   const missing = new Set<string>();
   const h = lib!.createDuel({
