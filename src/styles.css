@@ -850,3 +850,9 @@ button.dcard.defense:hover {
 .editor-results {
   max-height: 40vh;
 }
+
+/* Where a shared deck's list comes from, under its name. */
+.shared-note {
+  display: block;
+  margin-top: 2px;
+}

@@ -10,11 +10,12 @@ import createCore, {
   type OcgCoreSync,
   type OcgDuelHandle,
   type OcgMessage,
+  type OcgNewCardInfo,
   type OcgResponse,
 } from 'ocgcore-wasm';
 import { freePlaces } from './ai';
 import { aiContext } from './ai-context';
-import { SmartAI } from './smart-ai';
+import { buildDuel, Recorder, SearchAI, type Recipe } from './search';
 import { describe, parseCards, toCoreCard, type Card } from './cards';
 import type { Board, BoardCard, ChainMode, Deck, DuelEvent, FromWorker, LogLine, Side, Speed, Spot, ToWorker } from './protocol';
 
@@ -26,7 +27,9 @@ let lib: OcgCoreSync | null = null;
 let cards: Map<number, Card> = new Map();
 let scripts: Record<string, string> = {};
 let handle: OcgDuelHandle | null = null;
-let ai: SmartAI | null = null;
+let ai: SearchAI | null = null;
+/** Every answer given in this duel, in order (the AI replays them in its private copies). */
+let recorder: Recorder | null = null;
 /** The engine's latest "select a card to …" hint for the AI, which tells it why it is picking. */
 let aiHint: number | null = null;
 let human: 0 | 1 = 0;
@@ -373,13 +376,13 @@ async function pump() {
     if (!ask) continue;
     pending = ask;
     if (player !== human) {
-      const r = ai!.respond(ask, aiContext(lib, handle, (1 - human) as 0 | 1, { hint: aiHint, chain: chain.map((c) => c.controller), turnPlayer, lp }));
+      const r = ai!.respond(ask, aiContext(lib, handle, (1 - human) as 0 | 1, { hint: aiHint, chain: chain.map((c) => c.controller), turnPlayer, lp }), { turn, turnPlayer });
       aiHint = null;
-      if (r) lib.duelSetResponse(handle, r);
+      if (r) recorder!.answer(handle, r);
       continue;
     }
     if (auto) {
-      lib.duelSetResponse(handle, auto);
+      recorder!.answer(handle, auto);
       continue;
     }
     fresh = false;
@@ -446,15 +449,34 @@ async function start(base: string, mine: Deck, theirs: Deck, humanFirst: boolean
   fresh = false;
   phaseFresh = false;
   const missing = new Set<string>();
-  const h = lib!.createDuel({
-    flags: OcgDuelMode.MODE_MR5,
+  // A card number with no script of its own (an alternate-art printing, or an official number for a card the database
+  // still scripts under its pre-release number) plays as the card it points to, when that is the same card by name.
+  const playable = (code: number) => {
+    const c = cards.get(code);
+    const to = c?.alias ? cards.get(c.alias) : undefined;
+    return c && to && !scripts[`c${code}.lua`] && scripts[`c${to.code}.lua`] && to.name === c.name ? to.code : code;
+  };
+  const list: OcgNewCardInfo[] = [];
+  const add = (team: 0 | 1, deck: Deck) => {
+    for (const code of shuffled(deck.main, 10)) list.push({ team, duelist: 0, code: playable(code), controller: team, location: OcgLocation.DECK, sequence: 0, position: OcgPosition.FACEDOWN_DEFENSE });
+    for (const code of deck.extra) list.push({ team, duelist: 0, code: playable(code), controller: team, location: OcgLocation.EXTRA, sequence: 0, position: OcgPosition.FACEDOWN_DEFENSE });
+  };
+  add(human, mine);
+  add((1 - human) as 0 | 1, theirs);
+  // The duel is built from a recipe (its random seed and the shuffled cards), so the AI can build the same duel again
+  // in private copies to try its moves ahead.
+  const recipe: Recipe = {
     seed: randomSeed(),
-    team1: { drawCountPerTurn: 1, startingDrawCount: 5, startingLP: 8000 },
-    team2: { drawCountPerTurn: 1, startingDrawCount: 5, startingLP: 8000 },
+    cards: list,
     cardReader: (code) => {
       const c = cards.get(code);
       return c ? toCoreCard(c) : null;
     },
+    scriptReader: (file) => scripts[file.split('/').pop()!] ?? null,
+    baseScripts: ['constant.lua', 'utility.lua'].map((f) => [f, scripts[f]] as [string, string]),
+  };
+  const h = buildDuel(lib!, {
+    ...recipe,
     scriptReader: (file) => {
       const base = file.split('/').pop()!;
       const text = scripts[base];
@@ -465,28 +487,14 @@ async function start(base: string, mine: Deck, theirs: Deck, humanFirst: boolean
       if (text == null && /^c\d+\.lua$/.test(base) && cards.has(code) && !normal) missing.add(base);
       return text ?? null;
     },
-    errorHandler: (_type, text) => console.warn('[duel engine]', text),
   });
   if (!h) throw new Error('The duel engine could not start a duel.');
   handle = h;
-  for (const s of ['constant.lua', 'utility.lua']) lib!.loadScript(handle, s, scripts[s]);
-  // A card number with no script of its own (an alternate-art printing, or an official number for a card the database
-  // still scripts under its pre-release number) plays as the card it points to, when that is the same card by name.
-  const playable = (code: number) => {
-    const c = cards.get(code);
-    const to = c?.alias ? cards.get(c.alias) : undefined;
-    return c && to && !scripts[`c${code}.lua`] && scripts[`c${to.code}.lua`] && to.name === c.name ? to.code : code;
-  };
-  const add = (team: 0 | 1, deck: Deck) => {
-    for (const code of shuffled(deck.main, 10)) lib!.duelNewCard(handle!, { team, duelist: 0, code: playable(code), controller: team, location: OcgLocation.DECK, sequence: 0, position: OcgPosition.FACEDOWN_DEFENSE });
-    for (const code of deck.extra) lib!.duelNewCard(handle!, { team, duelist: 0, code: playable(code), controller: team, location: OcgLocation.EXTRA, sequence: 0, position: OcgPosition.FACEDOWN_DEFENSE });
-  };
-  add(human, mine);
-  add((1 - human) as 0 | 1, theirs);
-  ai = new SmartAI(cards, (1 - human) as 0 | 1);
+  recorder = new Recorder(lib!, recipe);
+  ai = new SearchAI(lib!, cards, (1 - human) as 0 | 1, recorder);
+  ai.onThinking = () => post({ kind: 'alive' });
   aiHint = null;
   say('Both decks were shuffled 10 times.', 'duel', 'info');
-  lib!.startDuel(handle);
   if (missing.size) {
     const names = [...missing].map((f) => cards.get(Number(f.slice(1, -4)))?.name ?? `card ${f.slice(1, -4)}`);
     say(`No script yet for ${names.join(', ')}: ${names.length > 1 ? 'they' : 'it'} won’t use ${names.length > 1 ? 'their' : 'its'} effects.`, 'duel', 'info');
@@ -526,7 +534,7 @@ self.onmessage = (e: MessageEvent<ToWorker>) => {
       // two answers to one question leaves it waiting forever.
       if (!waiting) return;
       waiting = null;
-      lib.duelSetResponse(handle, m.response);
+      recorder!.answer(handle, m.response);
       await pump();
     } else if (m.kind === 'surrender') post({ kind: 'end', winner: 'ai', reason: 'You surrendered.' });
   };

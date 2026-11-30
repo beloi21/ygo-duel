@@ -6,8 +6,10 @@ import { loadSaved, parseDeck, readBinders, storeSaved, type SavedDeck } from '.
 import { DeckEditor } from './DeckEditor';
 import { Duel } from './Duel';
 import { SAMPLE_DECKS } from '../sampleDecks';
+import { SHARED_DECKS } from '../sharedDecks';
 
 const SOURCE = 'https://github.com/beloi21/ygo-duel';
+const DECKS_FOLDER = `${SOURCE}/tree/main/decks`;
 
 /** Problems that would stop a deck from being played: unknown cards, or too few cards. */
 function deckProblems(deck: Deck, cards: Map<number, Card>): string[] {
@@ -88,7 +90,7 @@ export function App() {
     void readBinders().then(setBinders);
   }, []);
 
-  const all = useMemo(() => [...(binders ?? []), ...saved], [binders, saved]);
+  const all = useMemo(() => [...(binders ?? []), ...saved, ...SHARED_DECKS], [binders, saved]);
   // Pick decks by default once some exist: the first for you, the second (or the same one) for the AI. Waits for the
   // binders, so a deck asked for in the address isn't replaced before they load.
   useEffect(() => {
@@ -119,6 +121,15 @@ export function App() {
           ))}
         </optgroup>
       )}
+      {SHARED_DECKS.length > 0 && (
+        <optgroup label="Shared decks (every device)">
+          {SHARED_DECKS.map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.name}
+            </option>
+          ))}
+        </optgroup>
+      )}
       {saved.length > 0 && (
         <optgroup label="Saved here">
           {saved.map((d) => (
@@ -135,9 +146,9 @@ export function App() {
     <main className="setup">
       <h1 className="page-title">Duel vs AI</h1>
       <p className="lead">
-        Practise for your locals: pick your deck and the deck the AI plays, then duel with the full OCG card pool. The AI
-        plays its deck’s cards in a sensible order, holds back hand traps and negation for your plays, and attacks when it
-        pays off.
+        Practise for your locals: pick your deck and the deck the AI plays, then duel with the full OCG card pool. Before
+        each play the AI tries its options ahead in a private copy of the duel and keeps the one that leaves it the best
+        board; it saves hand traps and negation for your plays, and attacks when it pays off.
       </p>
       {loadError && <p className="error">{loadError}</p>}
       {!cards && !loadError && <p className="muted" role="status">Loading the card list…</p>}
@@ -189,6 +200,44 @@ export function App() {
           </p>
         )}
       </section>
+
+      {SHARED_DECKS.length > 0 && (
+        <section className="setup-panel">
+          <h2>Shared decks</h2>
+          <p className="muted small">
+            The same on every device: they are part of this page. To add or change one, put its .ydk file in the{' '}
+            <a href={DECKS_FOLDER} target="_blank" rel="noopener noreferrer">
+              decks folder
+            </a>{' '}
+            (or send it to whoever keeps this page); it shows up here after the next update.
+          </p>
+          <ul className="saved-list">
+            {SHARED_DECKS.map((d) => (
+              <li key={d.id}>
+                <span>
+                  {d.name}{' '}
+                  <span className="muted small tabular">
+                    {d.deck.main.length} main · {d.deck.extra.length} extra
+                  </span>
+                  {d.note && <span className="muted small shared-note">{d.note}</span>}
+                </span>
+                <button
+                  type="button"
+                  className="btn small"
+                  disabled={!cards}
+                  onClick={() => {
+                    const copy = { id: `saved:${Date.now().toString(36)}`, name: `${d.name} (copy)`, deck: { main: [...d.deck.main], extra: [...d.deck.extra] } };
+                    save([...saved, copy]);
+                    setEditing(copy.id);
+                  }}
+                >
+                  <PencilSimple size={16} aria-hidden="true" /> Edit a copy
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="setup-panel">
         <h2>Decks saved here</h2>

@@ -80,6 +80,8 @@ export type ToWorker =
 
 export type FromWorker =
   | { kind: 'loading'; what: string }
+  /** The AI is still thinking: sent about once a second, so the page knows the engine hasn't stopped. */
+  | { kind: 'alive' }
   | { kind: 'update'; board: Board; log: LogLine[]; events: DuelEvent[] }
   /** A choice for the human player. Card fields in it use the engine's player numbers; `me` says which is the human's. */
   | { kind: 'prompt'; msg: OcgMessage; me: 0 | 1; retry: boolean }

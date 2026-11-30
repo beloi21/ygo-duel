@@ -94,6 +94,16 @@ export class SmartAI {
     this.actions = 0;
   }
 
+  /** A copy with the same memory of this turn, for trying moves ahead without changing this one. */
+  clone(): SmartAI {
+    const c = new SmartAI(this.cards, this.me);
+    c.used = new Map(this.used);
+    c.actions = this.actions;
+    c.turn = this.turn;
+    c.target = this.target ? { ...this.target } : null;
+    return c;
+  }
+
   private card = (code: number) => this.cards.get(code);
   private text = (code: number) => this.card(code)?.desc ?? '';
 

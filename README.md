@@ -7,8 +7,13 @@ site, your binders there show up here as decks.
 - **Rules:** [EDOPro's duel engine](https://github.com/edo9300/ygopro-core) compiled to WebAssembly
   ([ocgcore-wasm](https://github.com/n1xx1/ocgcore-wasm)), with Project Ignis'
   [card scripts](https://github.com/ProjectIgnis/CardScripts) and [card database](https://github.com/ProjectIgnis/BabelCDB).
-- **AI:** rule-based. It scores each choice using what is on the field (summons that build toward its Extra Deck,
-  holding hand traps and negation for your plays, attacks that pay off). `npm run arena` pits it against a plain greedy AI.
+- **AI:** looks ahead. Before each choice that matters it rebuilds the duel in a private copy (the engine plays the
+  same way from the same seed and answers), tries each option there, plays on with its rules to the end of its turn
+  (or until your play has resolved), scores the board and keeps the best option, within about 2.5 seconds per choice
+  and 12 seconds per turn. In those copies you only pass, so it never plays out your hidden cards. The rules underneath
+  hold hand traps and negation for your plays and attack when it pays off. `npm run arena:search` plays it against the
+  rules alone.
+- **Shared decks:** every `.ydk` file in [decks/](decks/) is built into the page and shows up on every device.
 - **Privacy:** the duel runs entirely on your device.
 
 ## Build

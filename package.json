@@ -11,6 +11,7 @@
     "test": "vitest run",
     "headless": "node tools/headless.mjs",
     "update-data": "node tools/fetch-data.mjs && node tools/build-data.mjs && py tools/check-coverage.py",
+    "arena:search": "esbuild tools/arena-search.ts --bundle --platform=node --format=esm --outfile=.cache/arena-search.mjs --external:ocgcore-wasm --log-level=warning && node .cache/arena-search.mjs",
     "arena": "esbuild tools/arena.ts --bundle --platform=node --format=esm --outfile=.cache/arena.mjs --external:ocgcore-wasm --log-level=warning && node .cache/arena.mjs 80"
   },
   "license": "AGPL-3.0-or-later",
