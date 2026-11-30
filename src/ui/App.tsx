@@ -1,4 +1,4 @@
-import { PencilSimple, Plus, Sword, Trash } from '@phosphor-icons/react';
+import { CloudArrowUp, PencilSimple, Plus, Sword, Trash } from '@phosphor-icons/react';
 import { useEffect, useMemo, useState } from 'react';
 import { parseCards, type Card } from '../duel/cards';
 import type { Deck } from '../duel/protocol';
@@ -10,6 +10,17 @@ import { SHARED_DECKS } from '../sharedDecks';
 
 const SOURCE = 'https://github.com/beloi21/ygo-duel';
 const DECKS_FOLDER = `${SOURCE}/tree/main/decks`;
+
+/**
+ * GitHub's "new file" page in the shared decks folder, filled in with this deck as a .ydk file. Nothing is saved until
+ * the repository's owner presses Commit changes there; the page then rebuilds and the deck shows up on every device.
+ */
+function shareLink(d: SavedDeck): string {
+  const name = d.name.replace(/[\r\n]+/g, ' ').trim() || 'Deck';
+  const text = ['#name ' + name, '#main', ...d.deck.main.map(String), '#extra', ...d.deck.extra.map(String), '!side', ''].join('\n');
+  const file = `${name.replace(/[^\w\- ]+/g, '').trim().replace(/ +/g, '-') || 'deck'}.ydk`;
+  return `${SOURCE}/new/main/decks?filename=${encodeURIComponent(file)}&value=${encodeURIComponent(text)}`;
+}
 
 /** Problems that would stop a deck from being played: unknown cards, or too few cards. */
 function deckProblems(deck: Deck, cards: Map<number, Card>): string[] {
@@ -255,6 +266,7 @@ export function App() {
                       binder · {d.deck.main.length} main · {d.deck.extra.length} extra
                     </span>
                   </span>
+                  <span className="saved-actions">
                   <button
                     type="button"
                     className="btn small"
@@ -267,6 +279,10 @@ export function App() {
                   >
                     <PencilSimple size={16} aria-hidden="true" /> Edit a copy
                   </button>
+                  <a className="btn small" href={shareLink(d)} target="_blank" rel="noopener noreferrer" title="Opens GitHub with this deck as a new shared deck file; press Commit changes there">
+                    <CloudArrowUp size={16} aria-hidden="true" /> Share to every device
+                  </a>
+                  </span>
                 </li>
               ))}
             </ul>
